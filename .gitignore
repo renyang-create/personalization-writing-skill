@@ -1,0 +1,24 @@
+# 生成产物（不提交）
+out/
+style-report/
+.tmp/
+
+# 用户私有样本：可能有版权，绝不进仓库
+samples-private/
+drafts/
+*.docx
+*.pdf
+*.epub
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
