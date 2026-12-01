@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import re
 import sys
 from collections import Counter
@@ -576,6 +577,42 @@ confidence: 低（主观维度未填）
 """
 
 
+def build_summary(m: dict) -> dict:
+    """给 profile_diff.py 用的机器可读摘要（只放标量与短列表）。"""
+    rows = m["heading_rows"]
+    h_len = [visible_len(t) for _, t in rows] or [0]
+    n_h = len(rows) or 1
+    return {
+        "generated": f"{dt.datetime.now():%Y-%m-%dT%H:%M:%S}",
+        "doc_count": m["doc_count"],
+        "cjk_chars": m["cjk_chars"],
+        "latin_words": m["latin_words"],
+        "files": [r["name"] for r in m["doc_rows"]],
+        "avg_sent": round(m["avg_sent"], 2),
+        "med_sent": round(m["med_sent"], 2),
+        "p25_sent": round(m["p25_sent"], 2),
+        "p90_sent": round(m["p90_sent"], 2),
+        "avg_para": round(m["avg_para"], 2),
+        "med_para": round(m["med_para"], 2),
+        "max_para": m["max_para"],
+        "single_sent_para_ratio": round(m["single_sent_para_ratio"], 4),
+        "question_ratio": round(m["question_ratio"], 4),
+        "exclaim_ratio": round(m["exclaim_ratio"], 4),
+        "fence": m["fence"],
+        "inline_code": m["inline_code"],
+        "list_items": m["list_items"],
+        "quotes": m["quotes"],
+        "headings": len(rows),
+        "heading_avg_len": round(sum(h_len) / n_h, 2),
+        "headings_with_num": round(sum(1 for _, t in rows if re.search(r"\d", t)) / n_h, 4),
+        "headings_with_q": round(sum(1 for _, t in rows if "？" in t or "?" in t) / n_h, 4),
+        "person": dict(m["person"]),
+        "transitions": dict(m["transitions"]),
+        "top_ngram": [[g, c] for g, c in m["top_ngram"]],
+        "buckets": dict(m.get("_buckets", {})),
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="文风指纹统计预分析（纯标准库）")
     ap.add_argument("--input", nargs="+", required=True, help="样本文件或目录，可多个")
@@ -596,12 +633,16 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "metrics.md").write_text(render_metrics(m), encoding="utf-8")
     (out_dir / "style-profile.draft.md").write_text(render_draft(m), encoding="utf-8")
+    summary = build_summary(m)
+    (out_dir / "metrics.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"[ok] {m['doc_count']} 篇 / {m['cjk_chars']} 汉字 / {m['sent_count']} 句")
     print(f"[ok] 句长中位 {m['med_sent']:.0f} 字，段长平均 {m['avg_para']:.0f} 字，"
           f"单句成段 {m['single_sent_para_ratio'] * 100:.0f}%")
     print(f"[ok] 输出：{out_dir / 'metrics.md'}")
     print(f"[ok] 输出：{out_dir / 'style-profile.draft.md'}")
+    print(f"[ok] 输出：{out_dir / 'metrics.json'}")
     return 0
 
 

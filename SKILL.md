@@ -1,6 +1,6 @@
 ---
 name: personalization-writing-skill
-description: 把用户自己喜欢的文章学习成一套可复用的"个人文风档案"，并把 AI 生成的技术博客/技术文档改写成带此个人文风的成稿。当用户说"学我的文风""按我喜欢的风格写""提取文风""生成我的风格 skill""把这篇文章改成我的风格""批量改写博客文风""去 AI 味"时使用。
+description: 把用户自己喜欢的文章学习成一套可复用的"个人文风档案"，并把 AI 生成的技术博客/技术文档改写成带此个人文风的成稿。当用户说"学我的文风""按我喜欢的风格写""提取文风""生成我的风格 skill""把这篇文章改成我的风格""批量改写博客文风""去 AI 味"，或直接把文章文件拖/贴进来并说"这是我的文章""新增样本""升级我的文风""学一下这篇"时使用。
 license: MIT
 metadata:
   version: "1.0.0"
@@ -25,6 +25,44 @@ AI 技术博客草稿 ──► 加工(REWRITE) ◄─────────�
 | "把这篇文章改成我的风格"、已有档案或已建档 | **REWRITE 加工** | 产出保留技术事实的成稿 + 校验报告 |
 
 若用户只给样本、没说用途，默认先建档，再问是否立即试用一次改写。
+
+---
+
+## 本机常驻工作区（用户已装好时优先用这个）
+
+默认路径：`D:\RenYang\writing-style-workspace\`（Windows）。不存在就建，或在别的机器上用 `--workspace` 指定。
+
+```
+writing-style-workspace/
+├── samples/            偏好文章（真文风来源，ingest 落这里）
+├── reports/            每次统计一个时间戳目录：20261201-2230/{metrics.md,metrics.json,style-profile.draft.md}
+├── style-profile.md    当前正式档案（唯一执行依据）
+├── style-profile.v1.md 历史版本（升级前先另存）
+├── out/                build 产物（8 个环境）
+└── drafts/             待改草稿与成稿
+```
+
+**档案只放一份在 `style-profile.md`**。改版时先 `copy style-profile.md style-profile.vN.md` 再改，不要覆盖历史。
+
+---
+
+## 模式 C：DROP（用户直接把文章拖进对话）
+
+用户拖文件进来通常只说"这是我的文章，学一下"。不要问"要不要先统计"，直接按下面五步做完再汇报。
+
+1. **收**：`python scripts/ingest.py --input <拖入的文件或目录> --dest <工作区>/samples`
+   - docx / txt / md / html 都能吃；`ingest.py` 会抽正文、清零宽字符、编号落盘，并报字数。
+   - 一次拖多篇就一次传多个路径；`.docx` 不用手动转文本。
+2. **称**：`python scripts/analyze_style.py --input <工作区>/samples --out <工作区>/reports/<YYYYMMDD-HHmm>`
+3. **比**：`python scripts/profile_diff.py --old <上一份 reports 目录> --new <新 reports 目录>`
+   - 首次建档没有旧报告，跳过这步。
+   - 只改判定为「高」的维度；「中」随口问一句；「无」别动。
+4. **改档案**：按 diff 结果只动对应章节（映射见 `profile_diff.py` 输出），并更新 frontmatter 的 `samples` / `version` / `updated`。
+5. **重装**：`python scripts/build_personal_skill.py --profile <工作区>/style-profile.md --out <工作区>/out`，然后把产物同步到用户真正在用的位置（`install.ps1 -Force` 或手动复制）。
+
+汇报固定三段：**本次加了什么样本 / 哪些维度动了 / 要不要现在拿一篇旧文试改**。别贴整份档案，用户看不完。
+
+不要在用户拖文件时反问"你想要什么风格" —— 样本本身就是答案。
 
 ---
 
@@ -127,6 +165,8 @@ python scripts/verify_rewrite.py --before draft.md --after out.md
 | `templates/style-profile.template.md` | 填档案时照抄结构 |
 | `templates/personal-skill.template.md` | 想知道生成的专属 skill 长什么样 |
 | `scripts/analyze_style.py` | 样本统计 |
+| `scripts/ingest.py` | 把拖进来的 docx/txt/md/html 洗成样本 |
+| `scripts/profile_diff.py` | 新样本进来后，判断哪些维度真漂移（决定要不要改档案） |
 | `scripts/build_personal_skill.py` | 生成多环境产物 |
 | `scripts/verify_rewrite.py` | 改写后保真校验 |
 | `examples/before-after.md` | 想看一个完整改写示例 |

@@ -28,6 +28,15 @@ build_personal_skill.py                     AI 草稿 + 档案 → 改写
 
 不需要装任何依赖，Python 3.9+ 即可（只用标准库）。
 
+### 一键装到本机（Windows，推荐）
+
+```powershell
+cd D:\RenYang\repository\personalization-writing-skill; .\install.ps1 -Force
+```
+> 把 Skill 装到 `%USERPROFILE%\.codebuddy\skills\personalization-writing-skill\`（任何对话都能触发），并建好常驻工作区 `D:\RenYang\writing-style-workspace\`：`samples\` 存样本、`reports\` 存统计、`out\` 存产物、`drafts\` 放草稿。装完之后不用再 cd 到仓库，直接拖文章进对话即可。想换个盘就加 `-Workspace "E:\my-style"`。
+
+### 手动走一遍
+
 ```powershell
 git clone https://github.com/renyang-create/personalization-writing-skill.git; cd personalization-writing-skill
 ```
@@ -100,6 +109,7 @@ python scripts/verify_rewrite.py --before examples\demo\draft.md --after example
 ```
 personalization-writing-skill/
 ├── SKILL.md                     Skill 主文件（Agent Skills 规范，跨 agent 复用）
+├── install.ps1                  一键装到本机 + 建工作区
 ├── references/
 │   ├── style-dimensions.md      28 个文风维度：看什么 / 取什么证据 / 怎么落成规则
 │   └── rewrite-protocol.md      改写协议：保真红线 + 五步 + 12 项失败模式
@@ -108,7 +118,9 @@ personalization-writing-skill/
 │   ├── personal-skill.template.md  生成的专属 SKILL.md 长什么样
 │   └── env/                        各环境适配模板（system prompt / mdc / AGENTS / ChatGPT …）
 ├── scripts/
+│   ├── ingest.py                docx/txt/md/html → 干净样本
 │   ├── analyze_style.py         文风指纹统计（纯标准库）
+│   ├── profile_diff.py          新旧指标对比，判断该改档案哪几节
 │   ├── build_personal_skill.py  档案 → 多环境产物
 │   └── verify_rewrite.py        改写保真校验（防技术细节被改坏）
 ├── examples/
@@ -118,9 +130,35 @@ personalization-writing-skill/
 └── docs/prior-art.md            开源调研：抄了什么、没抄什么、踩过什么坑
 ```
 
+装到本机后，日常数据在另一个目录（不随仓库走）：
+
+```
+D:\RenYang\writing-style-workspace\
+├── samples\           你的偏好文章
+├── reports\           每次统计（时间戳目录，含 metrics.md / metrics.json）
+├── style-profile.md   当前正式档案
+├── style-profile.v*.md 历史版本
+├── out\               渲染产物（8 个环境）
+└── drafts\            草稿与成稿
+```
+
 ---
 
-## 三个脚本
+## 五个脚本
+
+### `ingest.py` — 收样本
+
+```powershell
+python scripts/ingest.py --input "拖进来的文章.docx" --dest samples
+```
+> 把 `.docx / .txt / .md / .html` 抽成干净文本落进样本目录：`--input` 收文件或目录（可多个），`--dest` 是样本目录，`--tag` 记来源，`--dry-run` 只看不写。会清零宽字符、压多余空行、按序号编号，并提示样本量够不够（<3 篇或 <1500 字会警告置信度低）。
+
+### `profile_diff.py` — 判断该不该改档案
+
+```powershell
+python scripts/profile_diff.py --old reports\2026-11-01 --new reports\2026-12-01
+```
+> 拿新旧两份 `metrics.json` 对比，输出每个维度的旧值/新值/变化，并判定「高（该改档案）/ 中（可选）/ 无（别动）」，最后告诉你改哪一节。`--strict` 有高级漂移时退出码 1。**升级档案只改这些节，别全量重写。**
 
 ### `analyze_style.py` — 称文风
 
